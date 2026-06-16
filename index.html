@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mis Viajes - Línea 152</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen pb-10">
+
+    <header class="bg-red-700 text-white p-4 sticky top-0 shadow-md flex justify-between items-center z-10">
+        <h1 class="text-xl font-bold tracking-wider">Tracker Línea 152 🚌</h1>
+        <button onclick="exportarDatos()" class="text-xs bg-red-900 px-3 py-1.5 rounded-lg font-semibold border border-red-500">Exportar</button>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-6">
+
+        <section class="bg-gray-800 p-5 rounded-2xl shadow-lg border border-gray-700">
+            <h2 class="text-lg font-bold mb-4 text-red-400">Registrar Nuevo Viaje</h2>
+            <form id="viajeForm" onsubmit="guardarViaje(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-gray-400">Nº de Interno</label>
+                    <input type="number" id="interno" required placeholder="Ej: 42" class="w-full bg-gray-700 border border-gray-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-red-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-gray-400">Espera (minutos)</label>
+                        <input type="number" id="espera" required min="0" placeholder="Minutos" class="w-full bg-gray-700 border border-gray-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-gray-400">Viaje (minutos)</label>
+                        <input type="number" id="viaje" required min="0" placeholder="Minutos" class="w-full bg-gray-700 border border-gray-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-red-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-gray-400">Hora del registro</label>
+                    <input type="time" id="hora" required class="w-full bg-gray-700 border border-gray-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-red-500">
+                </div>
+
+                <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-xl transition duration-200 mt-2 shadow-md">
+                    Guardar Viaje
+                </button>
+            </form>
+        </section>
+
+        <section class="bg-gray-800 p-5 rounded-2xl shadow-lg border border-gray-700 space-y-4">
+            <h2 class="text-lg font-bold text-red-400">Estadísticas Globales</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600/50">
+                    <span class="text-xs text-gray-400 block uppercase font-semibold">Total Viajes</span>
+                    <span id="statTotalViajes" class="text-2xl font-bold text-white">0</span>
+                </div>
+                <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600/50">
+                    <span class="text-xs text-gray-400 block uppercase font-semibold">Internos Únicos</span>
+                    <span id="statInternosUnicos" class="text-2xl font-bold text-white">0</span>
+                </div>
+                <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600/50">
+                    <span class="text-xs text-gray-400 block uppercase font-semibold">Prom. Viaje</span>
+                    <span id="statPromViaje" class="text-2xl font-bold text-white">0m</span>
+                </div>
+                <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600/50">
+                    <span class="text-xs text-gray-400 block uppercase font-semibold">Prom. Espera</span>
+                    <span id="statPromEspera" class="text-2xl font-bold text-white">0m</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-gray-800 p-5 rounded-2xl shadow-lg border border-gray-700">
+            <h2 class="text-lg font-bold mb-3 text-red-400">Espera Promedio según la Hora</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-gray-300">
+                    <thead class="text-xs uppercase text-gray-400 border-b border-gray-700">
+                        <tr>
+                            <th class="py-2">Franja Horaria</th>
+                            <th class="py-2 text-right">Espera Prom.</th>
+                            <th class="py-2 text-right">Cant. Muestras</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaFrecuencias" class="divide-y divide-gray-700/50">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="bg-gray-800 p-5 rounded-2xl shadow-lg border border-gray-700">
+            <h2 class="text-lg font-bold mb-3 text-red-400">Ranking de Internos</h2>
+            <div class="max-h-60 overflow-y-auto pr-1 space-y-2" id="listaRanking">
+                </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Inicializar hora actual en el formulario de forma nativa
+        document.getElementById('hora').value = new Date().toLocaleTimeString('es-AR', {hour: '2-digit', minute:'2-digit', hour12: false});
+
+        // Cargar datos guardados o empezar de cero
+        let viajes = JSON.parse(localStorage.getItem('viajes_152')) || [];
+
+        function guardarViaje(e) {
+            e.preventDefault();
+            
+            const nuevoViaje = {
+                id: Date.now(),
+                interno: parseInt(document.getElementById('interno').value),
+                espera: parseInt(document.getElementById('espera').value),
+                viaje: parseInt(document.getElementById('viaje').value),
+                hora: document.getElementById('hora').value,
+                fecha: new Date().toLocaleDateString('es-AR')
+            };
+
+            viajes.push(nuevoViaje);
+            localStorage.setItem('viajes_152', JSON.stringify(viajes));
+            
+            // Resetear formulario (manteniendo la hora actualizada)
+            document.getElementById('viajeForm').reset();
+            document.getElementById('hora').value = new Date().toLocaleTimeString('es-AR', {hour: '2-digit', minute:'2-digit', hour12: false});
+            
+            calcularTodo();
+        }
+
+        function calcularTodo() {
+            if (viajes.length === 0) return;
+
+            // 1. Estadísticas Globales
+            document.getElementById('statTotalViajes').innerText = viajes.length;
+            
+            const internos = viajes.map(v => v.interno);
+            const internosUnicos = new Set(internos).size;
+            document.getElementById('statInternosUnicos').innerText = internosUnicos;
+
+            const totalViaje = viajes.reduce((sum, v) => sum + v.viaje, 0);
+            document.getElementById('statPromViaje').innerText = Math.round(totalViaje / viajes.length) + 'm';
+
+            const totalEspera = viajes.reduce((sum, v) => sum + v.espera, 0);
+            document.getElementById('statPromEspera').innerText = Math.round(totalEspera / viajes.length) + 'm';
+
+            // 2. Ranking de Internos
+            const conteoInternos = {};
+            viajes.forEach(v => conteoInternos[v.interno] = (conteoInternos[v.interno] || 0) + 1);
+            
+            const rankingOrdenado = Object.entries(conteoInternos).sort((a, b) => b[1] - a[1]);
+            const listaRanking = document.getElementById('listaRanking');
+            listaRanking.innerHTML = '';
+            
+            rankingOrdenado.forEach(([interno, cant]) => {
+                listaRanking.innerHTML += `
+                    <div class="flex justify-between items-center bg-gray-700/30 px-4 py-2 rounded-xl border border-gray-700">
+                        <span class="font-semibold text-gray-200">Interno ${interno}</span>
+                        <span class="bg-red-900/50 text-red-300 px-3 py-1 rounded-full text-xs font-bold border border-red-700/50">${cant} ${cant === 1 ? 'vez' : 'veces'}</span>
+                    </div>
+                `;
+            });
+
+            // 3. Frecuencias por Franja Horaria (Bloques de 3 horas)
+            const franjas = [
+                { nombre: "Madrugada (00-06)", min: 0, max: 6, sumEspera: 0, count: 0 },
+                { nombre: "Hora Pico Mañana (06-09)", min: 6, max: 9, sumEspera: 0, count: 0 },
+                { nombre: "Mañana (09-13)", min: 9, max: 13, sumEspera: 0, count: 0 },
+                { nombre: "Mediodía/Tarde (13-16)", min: 13, max: 16, sumEspera: 0, count: 0 },
+                { nombre: "Hora Pico Tarde (16-20)", min: 16, max: 20, sumEspera: 0, count: 0 },
+                { nombre: "Noche (20-00)", min: 20, max: 24, sumEspera: 0, count: 0 }
+            ];
+
+            viajes.forEach(v => {
+                const horaEntera = parseInt(v.hora.split(':')[0]);
+                franjas.forEach(f => {
+                    if (horaEntera >= f.min && horaEntera < f.max) {
+                        f.sumEspera += v.espera;
+                        f.count++;
+                    }
+                });
+            });
+
+            const tablaFrecuencias = document.getElementById('tablaFrecuencias');
+            tablaFrecuencias.innerHTML = '';
+            franjas.forEach(f => {
+                if (f.count > 0) {
+                    const prom = Math.round(f.sumEspera / f.count);
+                    tablaFrecuencias.innerHTML += `
+                        <tr>
+                            <td class="py-2.5 font-medium text-gray-300">${f.nombre}</td>
+                            <td class="py-2.5 text-right font-bold text-emerald-400">${prom} min</td>
+                            <td class="py-2.5 text-right text-gray-400">${f.count}</td>
+                        </tr>
+                    `;
+                }
+            });
+        }
+
+        function exportarDatos() {
+            if (viajes.length === 0) return alert('No hay datos para exportar.');
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(viajes, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `viajes_152_backup.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        // Ejecutar cálculos al cargar la página
+        window.onload = calcularTodo;
+    </script>
+</body>
+</html>
+
